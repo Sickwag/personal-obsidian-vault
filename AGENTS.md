@@ -31,6 +31,7 @@ python3 .obsidian/notes-index/notes_index.py check "相对路径.md"
 - 普通文档不需要全库构建。检查局部 diff、标题、章节链接、附件实际目标与 `git diff --check`；代码示例按任务要求编译验证。
 ## Git、安全和配置
 - 修改前查看 git status，保护已有修改和暂存内容，只暂存本任务文件。提交、推送需明确授权，按当前任务约定的审阅阶段和范围执行。
+- 本仓库**不做「每次修改后自动提交」**：Agent 写完文件就停手，不主动 `git commit`、不攒任务批量提交；提交交给 Obsidian 的 Git 插件、FSRS 插件的备份/同步流程，或用户手动完成。只有用户当次明确要求提交时才提交，并且只提交该次任务涉及的文件。
 - 配置修改前备份到 `/mnt/windows-e/file_storage/configuration/backups/`，报告确切位置。
 - 不执行强制推送、破坏性重置或无关清理。安装新版 FSRS 和删除旧数据须等待用户的临时库验收。
 - 不伪造掌握程度、学习日期、真实评分或 Git 证据；机器检查、模型自检与真实 Obsidian 验收分开报告。
