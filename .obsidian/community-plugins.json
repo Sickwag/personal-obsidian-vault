@@ -15,5 +15,6 @@
   "cursor-navigator",
   "show-line-number",
   "consistent-attachments-and-links",
-  "fsrs-scheduler"
+  "fsrs-scheduler",
+  "display-current-cursor-line"
 ]

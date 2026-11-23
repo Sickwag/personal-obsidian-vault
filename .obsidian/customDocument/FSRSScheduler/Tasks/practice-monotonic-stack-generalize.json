@@ -1,0 +1,1 @@
+{"due_at":"2026-11-25T22:00:00+08:00","estimated_seconds":2400,"id":"practice-monotonic-stack-generalize","kind":"practice","source_ids":["a28b65cbd62b8b593086d0829027c1c67240312acadbe1c27a94d0fe305bca0e","67b5c5675e3b8f34a77c3496ba4ba212ca77e8d8d39bd4e978d1b54fb95b441c"],"title":"用单调栈模板重做「右侧第一个更大/更小」两类题并互相验证"}

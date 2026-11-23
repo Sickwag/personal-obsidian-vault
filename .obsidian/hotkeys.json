@@ -344,7 +344,7 @@
     }
   ],
   "easy-typing-obsidian:easy-typing-format-switch": [],
-  "show-line-number:show-cursor-line": [
+  "display-current-cursor-line:show-cursor-line": [
     {
       "modifiers": [
         "Alt",

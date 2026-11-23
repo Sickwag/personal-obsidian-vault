@@ -1,0 +1,9 @@
+{
+    "id": "display-current-cursor-line",
+    "name": "Display Current Cursor Line",
+    "version": "1.0.1",
+    "minAppVersion": "1.0.0",
+    "description": "显示光标所在行号，并支持按 Alt+= 输入行号快速跳转到当前文件的指定行。",
+    "author": "左智康",
+    "isDesktopOnly": false
+}
