@@ -3637,7 +3637,131 @@ void call_speak(Animal a) { // 这里写死了a的内存布局
 Dog dog;
 call_speak(dog);  // 发生切片，dog对象被切除了除Animal以外的所有特性，输出：Animal speaks
 ```
-### 多态的意义
+### C++的多态形式
+#### 运行时多态（动态多态）
+- **原理**：通过虚函数实现，虚函数表（vtable）在运行时决定调用哪个函数
+- **语法**：`virtual` 关键字
+- **优点**：灵活、支持运行时动态绑定
+- **缺点**：性能开销（虚函数调用、虚表）、不能内联优化
+```cpp
+struct Base {
+    virtual void foo() { cout << "Base\n"; }
+};
+struct Derived : Base {
+    void foo() override { cout << "Derived\n"; }
+};
+```
+#### 编译期多态（静态多态）
+- **原理**：通过模板参数传递子类类型，实现编译期绑定
+- **语法**：CRTP、模板方法
+- **优点**：零运行时开销、支持内联优化
+- **缺点**：代码复用性差、调试复杂
+#### 函数重载（Overload）
+- **原理**：编译器根据参数类型选择不同函数
+- **优点**：简单、直观
+- **缺点**：仅限于函数名相同、参数不同
+参考 [[#函数重载|函数重载]]
+#### 运算符重载（Operator Overload）
+- **原理**：为类定义运算符行为
+- **优点**：提升可读性和表达力
+- **缺点**：容易滥用导致代码混乱
+参考 [[#运算符重载|运算符重载]]
+#### 模板泛型多态（Generic Polymorphism）
+- **原理**：通过模板参数实现通用逻辑
+- **优点**：高度复用、类型安全
+- **缺点**：代码膨胀、编译时间长
+参考[[模板元编程]]
+#### 标签分发（Tag Dispatching）
+- **原理**：根据类型标签选择不同实现，是静态编译期多态的一种，使用空结构体作为“标签”，有点像函数重载，每个重载之间的参数列表不同，但不同的只有一项**作为标签**的参数，标签通常由一个*空结构体*标识这个重载用于什么场景
+- 利用函数重载或模板特化，根据标签选择不同实现
+- **优点**：清晰表达意图、支持 SFINAE，不同使用场景的调用的是相同的函数，但传入不同的标签实现不同效果
+- **缺点**：代码略复杂
+```cpp
+struct input_iterator_tag {};
+struct random_access_iterator_tag {};
+
+template <typename Iterator>
+void advance(Iterator& it, int n, random_access_iterator_tag) {
+    it += n; // 随机访问迭代器支持直接加减
+}
+
+template <typename Iterator>
+void advance(Iterator& it, int n, input_iterator_tag) {
+    while (n--) ++it; // 输入迭代器只能逐个移动
+}
+
+template <typename Iterator>
+void advance(Iterator& it, int n) {
+    using category = typename Iterator::iterator_category;
+    advance(it, n, category{}); // 自动选择实现
+}
+```
+#### 策略模式（Policy-based Design）
+- **原理**：通过模板参数传入策略类，每个策略类封装一种行为，主类通过模板参数接受策略类，组合不同行为。一种业务可以被多种方式实现，每种方式都有自己的应用场景，每一个编写一套不相关的代码维护起来比较困难，使用时也需要知道每一种方式的存在。将每一个封装成一个类，用*策略类统一管理和调用*
+- **优点**：高度灵活、可组合
+- **缺点**：模板代码复杂
+```cpp
+struct LogToConsole {
+    static void log(const std::string& msg) {
+        std::cout << "[Console] " << msg << std::endl;
+    }
+};
+
+struct LogToFile {
+    static void log(const std::string& msg) {
+        // 写入文件
+    }
+};
+
+template <typename LogPolicy>
+class Logger : public LogPolicy {
+public:
+    void logMessage(const std::string& msg) {
+        LogPolicy::log(msg);
+    }
+};
+
+int main() {
+    Logger<LogToConsole> logger1;
+    logger1.logMessage("Hello Console");
+
+    Logger<LogToFile> logger2;
+    logger2.logMessage("Hello File");
+}
+```
+#### 类型擦除（Type Erasure）
+- **原理**：使用 `std::function`、`std::any` 等隐藏一段功能代码的类型特性，方便统一管理和调用，管理和调用时他们都是平等的，调用同一个对象，但实现不同的功能
+- **优点**：统一接口、支持异构类型
+- **缺点**：性能开销、类型安全降低
+```cpp
+// 使用std::function
+int main() {
+    std::vector<std::function<void()>> tasks;
+
+    tasks.push_back([]() { std::cout << "Task 1\n"; });
+    tasks.push_back([]() { std::cout << "Task 2\n"; });
+
+    for (auto& task : tasks) {
+        task(); // 调用不同类型的函数对象
+    }
+}
+
+// std::any
+int main() {
+    std::any a = 42;
+    std::cout << std::any_cast<int>(a) << std::endl;
+
+    a = std::string("Hello");
+    std::cout << std::any_cast<std::string>(a) << std::endl;
+}
+```
+关于性能开销：
+- 如果使用虚函数实现类型擦除，`std::function` 的内部实现是构造一个结构体，并通过结构体成员模板结构体成员虚函数通过虚函数表查找（发生在运行时），无法内联优化（原因是无法在编译器得知类型信息）
+- 通常 `std::function` 和 `std::any` 将对象 new 在堆
+- `std::any` 的开销花费在保存任意类型数据时，会将数据的特征信息一同保存，通过 `any_cast<T>` 还原/转化数据时会进行类型检查（调用 `type()` 返回内部保存数据和 `typeid(T)` 结果比较）
+
+[^1]: 这需要用户手动实现，但是大部 stl 容器都有默认实现，如果没有指定则编译器使用默认实现：将所有资源通过 `std::move()` 转移，源对象中资源被置为对应类型的初始值或者 `nullptr`
+
 
 ### 虚函数，虚函数表，虚指针专题
 子类对象和父类对象可以合法赋值
@@ -8890,132 +9014,6 @@ if (a < b) { /* OK */ }      // 自动生成，按 x 比较，x 相等再按 y �
 - `strong_ordering`：可替换比较（`a == b` 意味着 `f(a) == f(b)`）
 - `weak_ordering`：弱比较（`a == b` 不意味着 `f(a) == f(b)`，如大小写不敏感字符串）
 - `partial_ordering`：部分比较（允许不可比较，如浮点 NaN）
-
-### C++的多态形式
-#### 运行时多态（动态多态）
-- **原理**：通过虚函数实现，虚函数表（vtable）在运行时决定调用哪个函数
-- **语法**：`virtual` 关键字
-- **优点**：灵活、支持运行时动态绑定
-- **缺点**：性能开销（虚函数调用、虚表）、不能内联优化
-```cpp
-struct Base {
-    virtual void foo() { cout << "Base\n"; }
-};
-struct Derived : Base {
-    void foo() override { cout << "Derived\n"; }
-};
-```
-#### 编译期多态（静态多态）
-- **原理**：通过模板参数传递子类类型，实现编译期绑定
-- **语法**：CRTP、模板方法
-- **优点**：零运行时开销、支持内联优化
-- **缺点**：代码复用性差、调试复杂
-#### 函数重载（Overload）
-- **原理**：编译器根据参数类型选择不同函数
-- **优点**：简单、直观
-- **缺点**：仅限于函数名相同、参数不同
-参考 [[#函数重载|函数重载]]
-#### 运算符重载（Operator Overload）
-- **原理**：为类定义运算符行为
-- **优点**：提升可读性和表达力
-- **缺点**：容易滥用导致代码混乱
-参考 [[#运算符重载|运算符重载]]
-#### 模板泛型多态（Generic Polymorphism）
-- **原理**：通过模板参数实现通用逻辑
-- **优点**：高度复用、类型安全
-- **缺点**：代码膨胀、编译时间长
-参考[[模板元编程]]
-#### 标签分发（Tag Dispatching）
-- **原理**：根据类型标签选择不同实现，是静态编译期多态的一种，使用空结构体作为“标签”，有点像函数重载，每个重载之间的参数列表不同，但不同的只有一项**作为标签**的参数，标签通常由一个*空结构体*标识这个重载用于什么场景
-- 利用函数重载或模板特化，根据标签选择不同实现
-- **优点**：清晰表达意图、支持 SFINAE，不同使用场景的调用的是相同的函数，但传入不同的标签实现不同效果
-- **缺点**：代码略复杂
-```cpp
-struct input_iterator_tag {};
-struct random_access_iterator_tag {};
-
-template <typename Iterator>
-void advance(Iterator& it, int n, random_access_iterator_tag) {
-    it += n; // 随机访问迭代器支持直接加减
-}
-
-template <typename Iterator>
-void advance(Iterator& it, int n, input_iterator_tag) {
-    while (n--) ++it; // 输入迭代器只能逐个移动
-}
-
-template <typename Iterator>
-void advance(Iterator& it, int n) {
-    using category = typename Iterator::iterator_category;
-    advance(it, n, category{}); // 自动选择实现
-}
-```
-#### 策略模式（Policy-based Design）
-- **原理**：通过模板参数传入策略类，每个策略类封装一种行为，主类通过模板参数接受策略类，组合不同行为。一种业务可以被多种方式实现，每种方式都有自己的应用场景，每一个编写一套不相关的代码维护起来比较困难，使用时也需要知道每一种方式的存在。将每一个封装成一个类，用*策略类统一管理和调用*
-- **优点**：高度灵活、可组合
-- **缺点**：模板代码复杂
-```cpp
-struct LogToConsole {
-    static void log(const std::string& msg) {
-        std::cout << "[Console] " << msg << std::endl;
-    }
-};
-
-struct LogToFile {
-    static void log(const std::string& msg) {
-        // 写入文件
-    }
-};
-
-template <typename LogPolicy>
-class Logger : public LogPolicy {
-public:
-    void logMessage(const std::string& msg) {
-        LogPolicy::log(msg);
-    }
-};
-
-int main() {
-    Logger<LogToConsole> logger1;
-    logger1.logMessage("Hello Console");
-
-    Logger<LogToFile> logger2;
-    logger2.logMessage("Hello File");
-}
-```
-#### 类型擦除（Type Erasure）
-- **原理**：使用 `std::function`、`std::any` 等隐藏一段功能代码的类型特性，方便统一管理和调用，管理和调用时他们都是平等的，调用同一个对象，但实现不同的功能
-- **优点**：统一接口、支持异构类型
-- **缺点**：性能开销、类型安全降低
-```cpp
-// 使用std::function
-int main() {
-    std::vector<std::function<void()>> tasks;
-
-    tasks.push_back([]() { std::cout << "Task 1\n"; });
-    tasks.push_back([]() { std::cout << "Task 2\n"; });
-
-    for (auto& task : tasks) {
-        task(); // 调用不同类型的函数对象
-    }
-}
-
-// std::any
-int main() {
-    std::any a = 42;
-    std::cout << std::any_cast<int>(a) << std::endl;
-
-    a = std::string("Hello");
-    std::cout << std::any_cast<std::string>(a) << std::endl;
-}
-```
-关于性能开销：
-- 如果使用虚函数实现类型擦除，`std::function` 的内部实现是构造一个将结构体，并通过结构体成员模板结构体成员虚函数通过虚函数表查找（发生在运行时），无法内联优化（原因是无法在编译器得知类型信息）
-- 通常 `std::function` 和 `std::any` 将对象 new 在堆
-- `std::any` 的开销花费在保存任意类型数据时，会将数据的特征信息一同保存，通过 `any_cast<T>` 还原/转化数据时会进行类型检查（调用 `type()` 返回内部保存数据和 `typeid(T)` 结果比较）
-
-[^1]: 这需要用户手动实现，但是大部 stl 容器都有默认实现，如果没有指定则编译器使用默认实现：将所有资源通过 `std::move()` 转移，源对象中资源被置为对应类型的初始值或者 `nullptr`
-
 
 ## 常见问题及其技术细节
 ### std::invoke 和 std::apply 使用
