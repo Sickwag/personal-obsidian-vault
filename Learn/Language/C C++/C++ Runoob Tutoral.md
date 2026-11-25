@@ -3480,7 +3480,7 @@ private:
 | public 成员    | public    | protected | private |
 | protected 成员 | protected | protected | private |
 | private 成员   | 不可访问      | 不可访问      | 不可访问    |
-|             |           |           |         |
+
 1. **private 成员永远不可访问**：无论哪种继承方式，基类的 private 成员都不能被派生类直接访问
 2. **访问权限逐级降低**：
     - 公有继承：保持原有访问级别
